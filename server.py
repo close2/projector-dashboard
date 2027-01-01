@@ -8,26 +8,49 @@ import os
 import pathlib
 import socket
 import subprocess
+import sys
 import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 APP_DIR = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(APP_DIR))  # "python3 -I" leaves it out
+
+import trains  # noqa: E402
+import weather  # noqa: E402
+from feeds import Feed  # noqa: E402
+
 LISTEN_HOST = os.environ.get("LISTEN_HOST", "127.0.0.1").strip()
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8090"))
 API_TOKEN = os.environ.get("DASHBOARD_API_TOKEN", "").strip()
 TITLE = os.environ.get("DASHBOARD_TITLE", "Abfahrten & Wetter")
+TIMEZONE = ZoneInfo(os.environ.get("TIMEZONE", "Europe/Vienna"))
+USER_AGENT = os.environ.get("HTTP_USER_AGENT", "projector-dashboard/1.0")
+TRAIN_COUNT = int(os.environ.get("TRAIN_COUNT", "2"))
 # Defaults: Wien Hbf and Vienna
-OEBB_URL = os.environ.get(
-    "OEBB_URL",
-    "https://fahrplan.oebb.at/bin/stboard.exe/dn?L=vs_scotty.vs_liveticker"
-    "&evaId=1290401&boardType=dep&productsFilter=1011111111011&dirInput="
-    "&tickerID=dep&start=yes&eqstops=true&showJourneys=12&additionalTime=0",
+TRAINS = Feed(
+    "trains",
+    trains.url(os.environ.get("OEBB_STATION_ID", "1290401")),
+    trains.parse,
+    interval=60,
+    user_agent=USER_AGENT,
 )
-YRNO_SVG_URL = os.environ.get(
-    "YRNO_SVG_URL",
-    "https://www.yr.no/en/content/2-2761369/meteogram.svg",
+WEATHER = Feed(
+    "weather",
+    weather.url(
+        float(os.environ.get("WEATHER_LAT", "48.21")),
+        float(os.environ.get("WEATHER_LON", "16.37")),
+        int(os.environ["WEATHER_ALTITUDE"]) if os.environ.get("WEATHER_ALTITUDE") else None,
+    ),
+    weather.parse,
+    interval=1800,
+    user_agent=USER_AGENT,
+    jitter=300,
 )
+TRAINS_STALE = 300  # seconds without news from ÖBB before the page warns
+WEATHER_STALE = 3 * 3600
 SCREEN_ROTATE = os.environ.get("SCREEN_ROTATE", "normal").strip()
 if SCREEN_ROTATE not in ("normal", "left", "right", "inverted"):
     raise RuntimeError("SCREEN_ROTATE must be normal, left, right or inverted")
@@ -45,19 +68,30 @@ STATE = {
 }
 
 
-def js_string(value: str) -> str:
-    # "<" would allow a value to close the script element
-    return json.dumps(value).replace("<", "\\u003c")
+PAGE = (APP_DIR / "index.html").read_text(encoding="utf-8").replace("__TITLE__", html.escape(TITLE)).encode("utf-8")
+ICONS = {f"/icons/{p.name}": p for p in (APP_DIR / "icons").glob("*.svg")}
 
 
-def load_dashboard_html() -> bytes:
-    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
-    for name, value in (("TITLE", TITLE), ("OEBB_URL", OEBB_URL), ("YRNO_SVG_URL", YRNO_SVG_URL)):
-        page = page.replace(f"__{name}_JS__", js_string(value)).replace(f"__{name}__", html.escape(value))
-    return page.encode("utf-8")
+def board_data() -> dict:
+    now = time.time()
+    today = datetime.now(TIMEZONE).strftime("%d.%m.%Y")
+    result: dict = {"trains": None, "weather": None}
+    if TRAINS.data is not None:
+        result["trains"] = {
+            "station": TRAINS.data["station"],
+            "next": [{**t, "today": t["date"] == today} for t in TRAINS.data["trains"][:TRAIN_COUNT]],
+            "stale_since": clock(TRAINS.updated) if now - TRAINS.updated > TRAINS_STALE else None,
+        }
+    if WEATHER.data is not None:
+        result["weather"] = weather.summarize(WEATHER.data, datetime.now(timezone.utc), TIMEZONE)
+        if result["weather"]:
+            old = now - WEATHER.updated > WEATHER_STALE
+            result["weather"]["stale_since"] = clock(WEATHER.updated) if old else None
+    return result
 
 
-DASHBOARD_BYTES = load_dashboard_html()
+def clock(timestamp: float) -> str:
+    return datetime.fromtimestamp(timestamp, TIMEZONE).strftime("%H:%M")
 
 
 def run_x11(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -134,14 +168,16 @@ class FreebindHTTPServer(HTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send_json(self, payload: dict, status: int = 200) -> None:
-        body = json.dumps(payload).encode("utf-8")
+    def _send(self, body: bytes, content_type: str, cache: str, status: int = 200) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", cache)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_json(self, payload: dict, status: int = 200) -> None:
+        self._send(json.dumps(payload).encode("utf-8"), "application/json; charset=utf-8", "no-store", status)
 
     def _extract_token(self) -> str:
         auth = self.headers.get("Authorization", "").strip()
@@ -166,11 +202,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(DASHBOARD_BYTES)))
-            self.end_headers()
-            self.wfile.write(DASHBOARD_BYTES)
+            self._send(PAGE, "text/html; charset=utf-8", "no-cache")
+        elif path in ICONS:
+            self._send(ICONS[path].read_bytes(), "image/svg+xml", "max-age=86400")
+        elif path == "/api/board":
+            self._send_json(board_data())
         elif path == "/api/kiosk-state":
             if not self._is_local_kiosk():
                 self._send_json({"error": "forbidden"}, 403)
@@ -238,5 +274,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not API_TOKEN:
         raise RuntimeError("DASHBOARD_API_TOKEN environment variable must be non-empty")
+    TRAINS.start()
+    WEATHER.start()
     server = FreebindHTTPServer((LISTEN_HOST, LISTEN_PORT), Handler)
     server.serve_forever()

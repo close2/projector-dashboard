@@ -11,7 +11,6 @@ from http.server import HTTPServer
 os.environ.update(
     DASHBOARD_API_TOKEN="test-token",
     DASHBOARD_TITLE="Zug & <Wetter>",
-    OEBB_URL="https://example.org/board?a=1&b=</script>",
 )
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import server  # noqa: E402
@@ -47,8 +46,14 @@ class ServerTest(unittest.TestCase):
         status, page = self.request("/")
         self.assertEqual(status, 200)
         self.assertIn("<title>Zug &amp; &lt;Wetter&gt;</title>", page)
-        self.assertNotIn("b=</script>", page)
-        self.assertNotIn("__", page.replace("__pycache__", ""))
+        self.assertNotIn("__", page)
+
+    def test_board_without_data(self):
+        self.assertEqual(json.loads(self.request("/api/board")[1]), {"trains": None, "weather": None})
+
+    def test_icons(self):
+        self.assertEqual(self.request("/icons/rain.svg")[0], 200)
+        self.assertEqual(self.request("/icons/../server.py")[0], 404)
 
     def test_token_is_required(self):
         self.assertEqual(self.request("/api/status")[0], 401)

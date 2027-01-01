@@ -1,6 +1,7 @@
 # projector-dashboard
 
-A full-screen page for a projector or wall display: live ÖBB departures on top, the Yr.no weather forecast below.
+A full-screen page for a projector or wall display: the next trains of one Austrian station, with delays and
+cancellations in large type, and a three-day weather forecast below. The page is in German.
 An HTTP API lets Home Assistant switch the display on and off or show another page.
 
 Python standard library only, no build step.
@@ -8,7 +9,8 @@ Python standard library only, no build step.
 | File | Purpose |
 | :--- | :--- |
 | `server.py` | Serves the page and the API |
-| `index.html` | The page |
+| `trains.py`, `weather.py`, `feeds.py` | Download and condense the data; the last good answer is kept during an outage |
+| `index.html`, `icons/` | The page |
 | `xinitrc` | X session that shows the page in Chromium (kiosk mode) |
 
 ## Configuration
@@ -19,9 +21,12 @@ Environment variables of `server.py`:
 | :--- | :--- | :--- |
 | `DASHBOARD_API_TOKEN` | none, **required** | Token for the API |
 | `LISTEN_HOST`, `LISTEN_PORT` | `127.0.0.1`, `8090` | Address of the server |
-| `DASHBOARD_TITLE` | `Abfahrten & Wetter` | Heading |
-| `OEBB_URL` | Wien Hbf | ÖBB live departure board; `evaId` is the station |
-| `YRNO_SVG_URL` | Vienna | Yr.no meteogram; the location ID is in the address of its yr.no page |
+| `DASHBOARD_TITLE` | `Abfahrten & Wetter` | Title of the page |
+| `OEBB_STATION_ID` | `1290401` (Wien Hbf) | Station: the `evaId` in the address of an ÖBB live departure board |
+| `TRAIN_COUNT` | `2` | Number of trains |
+| `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_ALTITUDE` | Vienna | Place of the forecast, altitude in metres (optional) |
+| `TIMEZONE` | `Europe/Vienna` | |
+| `HTTP_USER_AGENT` | `projector-dashboard/1.0` | MET Norway asks for a name and a way to contact the operator |
 | `SCREEN_ROTATE` | `normal` | `normal`, `left`, `right` or `inverted` |
 
 Environment variables of `xinitrc`: `DASHBOARD_HOST`, `DASHBOARD_PORT`, `SCREEN_ROTATE` (same values as above) and
@@ -45,7 +50,7 @@ Run the server and the X session as two different unprivileged users, so that th
 
 ## API
 
-Every request needs `Authorization: Bearer <token>` or `X-API-Token: <token>`.
+Every request except `GET /api/board` (the data on the page) needs `Authorization: Bearer <token>` or `X-API-Token: <token>`.
 
 | Request | Effect |
 | :--- | :--- |
@@ -70,3 +75,10 @@ rest_command:
 ```bash
 python3 -m unittest discover tests
 ```
+
+## Data and licences
+
+- Weather: [MET Norway](https://api.met.no/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), condensed to three days.
+- Weather icons in `icons/`: [metno/weathericons](https://github.com/metno/weathericons), MIT, see `icons/LICENSE`.
+- Trains: ÖBB live departure board. This is not an official interface and may change.
+- Everything else: Apache-2.0, see `LICENSE`.

@@ -5,148 +5,194 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>__TITLE__</title>
   <style>
+    :root { --u: 1vw; --bg: #12171d; --card: #1d242c; --text: #f4f6f8; --muted: #aab4bf; --late: #ffb02e; --bad: #ff6b61; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: #0b0e14;
-      color: #f0f4f8;
-      font-family: "Liberation Sans", "DejaVu Sans", sans-serif;
-    }
-    .layout {
-      display: grid;
-      grid-template-rows: 56px 1fr 390px;
-      width: 100vw;
-      height: 100vh;
-      gap: 10px;
-      padding: 10px 14px;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #131924;
-      border: 1px solid #222d3f;
-      border-radius: 8px;
-      padding: 0 20px;
-    }
-    header .title {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      color: #e2e8f0;
-    }
-    header .clock {
-      font-size: 26px;
-      font-weight: 700;
-      color: #38bdf8;
-      font-variant-numeric: tabular-nums;
-    }
-    .panel {
-      background: #131924;
-      border: 1px solid #222d3f;
-      border-radius: 8px;
-      overflow: hidden;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-    }
-    .panel-iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: #000;
-    }
-    .weather-container {
-      width: 100%;
-      height: 100%;
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 6px;
-    }
-    .weather-container img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    #custom-view {
-      display: none;
-      width: 100vw;
-      height: 100vh;
-      border: 0;
+    html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: "Liberation Sans", "DejaVu Sans", sans-serif; font-variant-numeric: tabular-nums; }
+    #dashboard-view { display: flex; flex-direction: column; gap: calc(2.4 * var(--u)); height: 100vh; padding: calc(3 * var(--u)) calc(3.7 * var(--u)); }
+    header { display: flex; justify-content: space-between; align-items: baseline; }
+    #date, #station { font-size: calc(3.6 * var(--u)); color: var(--muted); }
+    #clock { font-size: calc(7 * var(--u)); font-weight: 600; }
+    #trains { flex: 1; display: flex; flex-direction: column; gap: calc(2.4 * var(--u)); min-height: 0; }
+    .train { flex: 1; display: flex; flex-direction: column; justify-content: center; background: var(--card);
+      border-radius: calc(1.7 * var(--u)); padding: calc(1 * var(--u)) calc(3.4 * var(--u)); border-left: calc(1.4 * var(--u)) solid #3a444f; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: calc(2 * var(--u)); white-space: nowrap; }
+    .time { font-size: calc(15 * var(--u)); font-weight: 600; line-height: 1.1; }
+    .state { font-size: calc(5 * var(--u)); color: var(--muted); }
+    .to { font-size: calc(5 * var(--u)); overflow: hidden; text-overflow: ellipsis; }
+    .was { font-size: calc(5 * var(--u)); color: var(--muted); }
+    .late { border-color: var(--late); }
+    .late .time, .late .state { color: var(--late); }
+    .late .state, .cancelled .state { font-size: calc(7.8 * var(--u)); font-weight: 700; }
+    .cancelled { border-color: var(--bad); background: #3a1c1e; }
+    .cancelled .state { color: var(--bad); }
+    .cancelled .time { text-decoration: line-through; color: var(--muted); }
+    .note { font-size: calc(4 * var(--u)); color: var(--muted); margin: auto; text-align: center; }
+    .warn { font-size: calc(3.4 * var(--u)); color: var(--late); }
+    .warn:empty { display: none; }
+    #weather { display: block; width: 100%; font-family: inherit; }
+    #custom-view { display: none; width: 100vw; height: 100vh; border: 0; }
+    @media (orientation: landscape) {
+      :root { --u: .5vw; }
+      #dashboard-view { display: grid; grid-template: auto auto 1fr / 1fr 1fr; column-gap: calc(5 * var(--u)); }
+      header { grid-area: 1 / 1; }
+      .warn { grid-area: 2 / 1; }
+      #trains { grid-area: 3 / 1; }
+      #weather { grid-area: 1 / 2 / -1 / 2; align-self: center; max-height: 94vh; }
     }
   </style>
 </head>
 <body>
   <iframe id="custom-view" src="about:blank"></iframe>
-  <div class="layout" id="dashboard-view">
-    <header>
-      <div class="title">__TITLE__</div>
-      <div class="clock" id="clock">--:--:--</div>
-    </header>
-    <div class="panel">
-      <iframe id="oebb-frame" class="panel-iframe" src="__OEBB_URL__"></iframe>
-    </div>
-    <div class="panel">
-      <div class="weather-container">
-        <img id="yr-img" src="__YRNO_SVG_URL__" alt="Yr.no Meteogram" />
-      </div>
-    </div>
+  <div id="dashboard-view">
+    <header><div><div id="date"></div><div id="station"></div></div><div id="clock"></div></header>
+    <div class="warn" id="warn"></div>
+    <div id="trains"><div class="note">Lade Abfahrten …</div></div>
+    <svg id="weather" viewBox="40 0 1000 990" role="img" aria-label="Wettervorhersage"></svg>
   </div>
   <script>
+    const $ = id => document.getElementById(id);
+
     function updateClock() {
       const now = new Date();
-      document.getElementById('clock').textContent = now.toLocaleTimeString('de-AT', {
-        hour: '2-digit', minute: '2-digit', second: '2-digit'
-      }) + ' — ' + now.toLocaleDateString('de-AT', {
-        weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric'
-      });
+      $('clock').textContent = now.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+      $('date').textContent = now.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
     }
     setInterval(updateClock, 1000);
     updateClock();
 
-    // Refresh OEBB departure board every 60 seconds
-    setInterval(() => {
-      const frame = document.getElementById('oebb-frame');
-      if (frame && document.getElementById('dashboard-view').style.display !== 'none') {
-        frame.src = __OEBB_URL_JS__ + "&_ts=" + Date.now();
-      }
-    }, 60000);
+    function el(cls, text, ...children) {
+      const e = document.createElement('div');
+      e.className = cls;
+      if (text) e.textContent = text;
+      e.append(...children);
+      return e;
+    }
 
-    // Refresh Yr.no meteogram every 15 minutes
-    setInterval(() => {
-      const img = document.getElementById('yr-img');
-      if (img) {
-        img.src = __YRNO_SVG_URL_JS__ + "?_ts=" + Date.now();
-      }
-    }, 900000);
+    function trainCard(t) {
+      const state = { planned: 'planmäßig', late: `+${t.minutes} min`, cancelled: 'FÄLLT AUS' }[t.state];
+      const info = [];
+      if (t.state === 'late') info.push(`statt ${t.time}`);
+      if (!t.today) info.push('morgen');
+      return el(`train ${t.state}`, '',
+        el('row', '', el('time', t.state === 'late' ? t.new_time : t.time), el('state', state)),
+        el('row', '', el('to', t.to), el('was', info.join(' · '))));
+    }
 
-    // Poll local kiosk state for dynamic URL switching from Home Assistant
-    let currentMode = "dashboard";
-    let currentCustomUrl = "";
+    function showTrains(d) {
+      $('station').textContent = d ? `ab ${d.station}` : '';
+      const old = !d || d.stale_since;
+      $('warn').textContent = !old ? '' : d ? `Keine Zugdaten seit ${d.stale_since}: Verspätungen unbekannt` : 'Keine Zugdaten';
+      const list = d ? d.next : [];
+      $('trains').replaceChildren(...(list.length ? list.map(trainCard) : [el('note', d ? 'Zurzeit keine Abfahrten' : '')]));
+    }
+
+    // ---- weather, drawn in a 1080 x 990 box
+    const MUTED = '#aab4bf', TEXT = '#f4f6f8', LINE = '#3a444f', RAIN = '#4da3ff', TEMP = '#f5a03d';
+    const svg = (name, attrs, text) => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+
+    function drawWeather(d) {
+      const out = [];
+      const text = (x, y, s, size, o = {}) => out.push(svg('text', { x, y, 'font-size': size, fill: o.fill || TEXT,
+        'font-weight': o.bold ? 600 : 400, 'text-anchor': o.anchor || 'start', ...(o.fit ? { textLength: o.fit, lengthAdjust: 'spacingAndGlyphs' } : {}) }, s));
+      const icon = (name, x, y, size) => out.push(svg('image', { href: `/icons/${name}.svg`, x, y, width: size, height: size }));
+      const end = { anchor: 'end' }, muted = { fill: MUTED }, endMuted = { ...end, ...muted };
+      if (!d) { text(540, 480, 'Keine Wetterdaten', 42, { anchor: 'middle', fill: MUTED }); return $('weather').replaceChildren(...out); }
+
+      const n = d.now;
+      icon(n.symbol, 32, 10, 200);
+      text(250, 170, `${n.temp}°`, 170, { bold: true });
+      text(1040, 80, n.outlook, 46, { bold: true, ...end });
+      if (n.feels !== null) text(1040, 132, `gefühlt ${n.feels}°`, 36, endMuted);
+      text(1040, 180, `Wind ${n.wind} km/h`, 36, endMuted);
+
+      d.days.forEach((day, k) => {
+        const x = 40 + k * 340;
+        out.push(svg('rect', { x, y: 240, width: 320, height: 230, rx: 18, fill: '#1d242c' }));
+        text(x + 24, 290, day.name, 36, { bold: true });
+        icon(day.symbol, x + 14, 298, 120);
+        text(x + 220, 385, `${day.high}°`, 72, { bold: true, ...end });
+        text(x + 298, 385, `${day.low}°`, 40, endMuted);
+        const rain = day.rain || 'Trocken';
+        text(x + 24, 446, rain, 32, { fill: day.rain ? '#8cc4ff' : MUTED, fit: rain.length > 17 ? 272 : undefined });
+      });
+
+      const P = d.points, last = P[P.length - 1], span = last.at + last.hours;
+      const X = h => 40 + 1000 * h / span;
+      const temps = P.map(p => p.temp), lo = Math.min(...temps), hi = Math.max(...temps, lo + 4);
+      const Y = v => 745 - (v - lo) / (hi - lo) * 155;
+      const round = v => Math.floor(v + 0.5);
+      text(1040, 530, 'Temperatur', 30, endMuted);
+      P.forEach((p, i) => {
+        if (i && p.hour === 0) {
+          out.push(svg('path', { d: `M${X(p.at)} 500V912`, stroke: LINE, 'stroke-width': 2 }));
+          text(X(p.at) + 14, 530, p.weekday, 30, { bold: true });
+        }
+      });
+      for (let h = P[0].at; h < span; h++) {
+        const hour = (P[0].hour + h) % 24;
+        if (hour % 6 === 0 && hour && X(h) > 70) text(X(h), 944, `${hour}:00`, 28, { anchor: 'middle', fill: MUTED });
+      }
+      out.push(svg('path', { d: 'M' + P.map(p => `${X(p.at).toFixed(1)} ${Y(p.temp).toFixed(1)}`).join(' L'), fill: 'none',
+        stroke: TEMP, 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      for (const day of [1, 2]) {
+        const own = P.filter(p => p.day === day);
+        if (own.length < 3) continue;
+        const marks = [[own.reduce((a, b) => b.temp > a.temp ? b : a), -24], [own.reduce((a, b) => b.temp < a.temp ? b : a), 46]];
+        for (const [p, dy] of marks) {
+          out.push(svg('circle', { cx: X(p.at), cy: Y(p.temp), r: 9, fill: TEMP, stroke: '#12171d', 'stroke-width': 4 }));
+          text(Math.min(X(p.at), 1010), Y(p.temp) + dy, `${round(p.temp)}°`, 34, { bold: true, anchor: 'middle' });
+        }
+      }
+
+      const total = P.reduce((a, p) => a + p.rain, 0), rate = p => p.rain / p.hours;
+      const most = Math.max(1, ...P.map(rate));
+      text(1040, 838, total >= 0.1 ? `Niederschlag: ${total.toFixed(1).replace('.', ',')} mm` : 'Kein Niederschlag', 30, endMuted);
+      out.push(svg('path', { d: 'M40 912H1040', stroke: LINE, 'stroke-width': 2 }));
+      for (const p of P) if (p.rain > 0) {
+        const h = Math.max(6, rate(p) / most * 56);
+        out.push(svg('rect', { x: X(p.at), y: 912 - h, width: Math.max(2, X(p.at + p.hours) - X(p.at) - 2), height: h, rx: 3, fill: RAIN }));
+      }
+      text(1040, 982, 'Wetterdaten: MET Norway · Züge: ÖBB', 22, endMuted);
+      if (d.stale_since) text(40, 982, `Wetter von ${d.stale_since}`, 26, { fill: '#ffb02e' });
+      $('weather').replaceChildren(...out);
+    }
+
+    let lastAnswer = Date.now();
+    async function refresh() {
+      try {
+        const res = await fetch('/api/board');
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        lastAnswer = Date.now();
+        showTrains(data.trains);
+        drawWeather(data.weather);
+      } catch (e) {
+        if (Date.now() - lastAnswer > 300000) { showTrains(null); drawWeather(null); }
+      }
+    }
+    setInterval(refresh, 15000);
+    refresh();
+
+    // Another page can be shown through POST /api/url
+    let currentMode = 'dashboard', currentCustomUrl = '';
     setInterval(async () => {
       try {
         const res = await fetch('/api/kiosk-state');
         if (!res.ok) return;
         const data = await res.json();
-        if (data.mode !== currentMode || data.custom_url !== currentCustomUrl) {
-          currentMode = data.mode;
-          currentCustomUrl = data.custom_url;
-          const customFrame = document.getElementById('custom-view');
-          const dashView = document.getElementById('dashboard-view');
-          if (currentMode === 'custom' && currentCustomUrl) {
-            dashView.style.display = 'none';
-            customFrame.style.display = 'block';
-            customFrame.src = currentCustomUrl;
-          } else {
-            customFrame.style.display = 'none';
-            customFrame.src = 'about:blank';
-            dashView.style.display = 'grid';
-          }
-        }
+        if (data.mode === currentMode && data.custom_url === currentCustomUrl) return;
+        currentMode = data.mode;
+        currentCustomUrl = data.custom_url;
+        const custom = currentMode === 'custom' && currentCustomUrl;
+        $('dashboard-view').style.display = custom ? 'none' : '';
+        $('custom-view').style.display = custom ? 'block' : 'none';
+        $('custom-view').src = custom ? currentCustomUrl : 'about:blank';
       } catch (e) {}
     }, 3000);
   </script>
