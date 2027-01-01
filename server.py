@@ -27,12 +27,13 @@ LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8090"))
 API_TOKEN = os.environ.get("DASHBOARD_API_TOKEN", "").strip()
 TITLE = os.environ.get("DASHBOARD_TITLE", "Abfahrten & Wetter")
 TIMEZONE = ZoneInfo(os.environ.get("TIMEZONE", "Europe/Vienna"))
-USER_AGENT = os.environ.get("HTTP_USER_AGENT", "projector-dashboard/1.0")
+USER_AGENT = "projector-dashboard/1.0"
+MET_CONTACT = os.environ.get("MET_CONTACT", "")  # sent to MET Norway only
 TRAIN_COUNT = int(os.environ.get("TRAIN_COUNT", "2"))
 # Defaults: Wien Hbf and Vienna
 TRAINS = Feed(
     "trains",
-    trains.url(os.environ.get("OEBB_STATION_ID", "1290401")),
+    trains.url(os.environ.get("OEBB_STATION_ID", "1290401"), os.environ.get("OEBB_TOWARDS", "")),
     trains.parse,
     interval=60,
     user_agent=USER_AGENT,
@@ -46,7 +47,7 @@ WEATHER = Feed(
     ),
     weather.parse,
     interval=1800,
-    user_agent=USER_AGENT,
+    user_agent=f"{USER_AGENT} {MET_CONTACT}".strip(),
     jitter=300,
 )
 TRAINS_STALE = 300  # seconds without news from ÖBB before the page warns

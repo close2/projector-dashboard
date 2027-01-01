@@ -23,10 +23,11 @@ Environment variables of `server.py`:
 | `LISTEN_HOST`, `LISTEN_PORT` | `127.0.0.1`, `8090` | Address of the server |
 | `DASHBOARD_TITLE` | `Abfahrten & Wetter` | Title of the page |
 | `OEBB_STATION_ID` | `1290401` (Wien Hbf) | Station: the `evaId` in the address of an ÖBB live departure board |
+| `OEBB_TOWARDS` | – | Name of a station, e.g. `Mödling`: only show trains that stop there later |
 | `TRAIN_COUNT` | `2` | Number of trains |
 | `WEATHER_LAT`, `WEATHER_LON`, `WEATHER_ALTITUDE` | Vienna | Place of the forecast, altitude in metres (optional) |
 | `TIMEZONE` | `Europe/Vienna` | |
-| `HTTP_USER_AGENT` | `projector-dashboard/1.0` | MET Norway asks for a name and a way to contact the operator |
+| `MET_CONTACT` | – | E-mail address or website, sent to MET Norway with each request; they ask for a way to contact the operator |
 | `SCREEN_ROTATE` | `normal` | `normal`, `left`, `right` or `inverted` |
 
 Environment variables of `xinitrc`: `DASHBOARD_HOST`, `DASHBOARD_PORT`, `SCREEN_ROTATE` (same values as above) and

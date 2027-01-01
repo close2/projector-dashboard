@@ -37,6 +37,9 @@ def entry(begin, temp=5.0, rain=0.0, symbol="cloudy", hours=1):
 
 
 class TrainsTest(unittest.TestCase):
+    def test_direction(self):
+        self.assertIn("dirInput=M%F6dling&", trains.url("1", "Mödling"))
+
     def test_states(self):
         board = trains.parse(BOARD.encode("latin-1"))
         self.assertEqual(board["station"], "Mödling")

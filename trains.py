@@ -6,9 +6,11 @@ import re
 from urllib.parse import urlencode
 
 
-def url(station_id):
+def url(station_id, towards=""):
+    """towards: name of a station; only trains that stop there later are listed."""
     return "https://fahrplan.oebb.at/bin/stboard.exe/dn?" + urlencode(
         {
+            "dirInput": towards,
             "L": "vs_scotty.vs_liveticker",
             "evaId": station_id,
             "boardType": "dep",
@@ -17,9 +19,11 @@ def url(station_id):
             "start": "yes",
             "eqstops": "true",
             "showJourneys": 12,
+            "maxJourneys": 12,  # without it, only trains of the next hour
             "additionalTime": 0,
             "outputMode": "tickerDataOnly",
-        }
+        },
+        encoding="latin-1",
     )
 
 
